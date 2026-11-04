@@ -1009,23 +1009,23 @@ describe('document analysis identity', () => {
   const result = svc.analyzeDocument({
     documentId: 'doc-1',
     version: 4,
-    requestId: 9,
+    requestId: '9',
     code: 'objects:\n',
   });
 
   it('round-trips explicit identity fields through a serializable result', () => {
     expect(JSON.parse(JSON.stringify(result))).toMatchObject({
-      protocolVersion: '0.1',
+      protocolVersion: '0.2',
       documentId: 'doc-1',
       version: 4,
-      requestId: 9,
+      requestId: '9',
     });
   });
 
   it('accepts only the current document/request identity', () => {
-    const current = { documentId: 'doc-1', version: 4, requestId: 9 };
+    const current = { documentId: 'doc-1', version: 4, requestId: '9' };
     expect(isCurrentDocumentAnalysis(result, current)).toBe(true);
-    expect(isStaleDocumentAnalysis(result, { ...current, requestId: 8 })).toBe(true);
+    expect(isStaleDocumentAnalysis(result, { ...current, requestId: '8' })).toBe(true);
     expect(isStaleDocumentAnalysis(result, { ...current, version: 5 })).toBe(true);
   });
 });

@@ -36,6 +36,7 @@ Artinya, package ini tetap netral terhadap surface editor:
 Dokumen terkait:
 
 * kontrak bahasa aktif: `RelGeo DSL v0.5`, disajikan melalui website pada `/docs/language-spec/`
+* result/provenance protocol: [workspace protocol contract](../docs/capability-map/language-service/protocol-contract.md)
 * dokumentasi publik dan contoh penggunaan: [relgeo.github.io](https://relgeo.github.io/)
 
 ---

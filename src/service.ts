@@ -2,9 +2,25 @@ import { collectDiagnostics, parseRelGeo, resolveGeometry } from '@relgeo/core';
 import { CompletionItem, Diagnostic, DiagnosticSeverity, CompletionItemKind, Hover } from 'vscode-languageserver-types';
 import { KEYWORDS, OBJECT_TYPES, OBJECT_ANCHORS, PLACE_FIELDS, GEOMETRY_FUNCTIONS, MATH_FUNCTIONS, COLLECTION_FUNCTIONS, INTERSECTION_SELECTORS, getCompletionsForType, VIEW_FIELDS, SHEET_FIELDS, SHEET_VIEW_PLACEMENT_FIELDS, ON_NAMESPACES, ON_POINT_FIELDS, ON_PATH_FIELDS, META_FIELDS, REPEAT_ALONG_FIELDS } from './completions';
 import { type RelGeoSemanticLine, tokenizeRelGeoDocument } from './tokens';
-import type { DocumentAnalysisRequest, DocumentAnalysisResult } from './protocol';
-import { LANGUAGE_SERVICE_PROTOCOL_VERSION } from './protocol';
+import {
+  createCompletionResult,
+  createAnalysisResult,
+  createDiagnosticsResult,
+  createHoverResult,
+  createNavigationResult,
+  createValidationResult,
+  getRecoveryState,
+  type DocumentAnalysisRequest,
+  type DocumentAnalysisResult,
+  type DiagnosticsResult,
+  type CompletionResult,
+  type HoverResult,
+  type NavigationResult,
+  type ValidationResult,
+  type ValidationReadiness,
+} from './protocol';
 import { RELGEO_SCHEMA } from './schema';
+import { getAnalysisWorkPlan } from './analysis';
 
 export class RelGeoLanguageService {
   private parseYamlLineKey(trimmed: string): string | undefined {
@@ -224,14 +240,155 @@ export class RelGeoLanguageService {
    * responses that no longer match their active document/request.
    */
   analyzeDocument(request: DocumentAnalysisRequest): DocumentAnalysisResult {
-    return {
-      protocolVersion: LANGUAGE_SERVICE_PROTOCOL_VERSION,
-      documentId: request.documentId,
-      version: request.version,
-      requestId: request.requestId,
-      diagnostics: this.getDiagnostics(request.code),
-      semanticTokens: this.getSemanticTokens(request.code),
+    const diagnostics = this.getDiagnostics(request.code);
+    const readiness = this.getValidationReadiness(request.code, diagnostics);
+    return createAnalysisResult(
+      request,
+      readiness,
+      getRecoveryState(request, readiness),
+      getAnalysisWorkPlan(request.previousCode, request.code),
+      diagnostics,
+      this.getSemanticTokens(request.code),
+    );
+  }
+
+  analyzeDiagnostics(request: DocumentAnalysisRequest): DiagnosticsResult {
+    return createDiagnosticsResult(request, this.getDiagnostics(request.code));
+  }
+
+  analyzeValidation(request: DocumentAnalysisRequest): ValidationResult {
+    const diagnostics = this.getDiagnostics(request.code);
+    const readiness = this.getValidationReadiness(request.code, diagnostics);
+    return createValidationResult(
+      request,
+      readiness,
+      getRecoveryState(request, readiness),
+      diagnostics,
+    );
+  }
+
+  analyzeCompletion(
+    request: DocumentAnalysisRequest,
+    position: { line: number; character: number },
+  ): CompletionResult {
+    return createCompletionResult(request, position, this.getCompletions(request.code, position));
+  }
+
+  analyzeHover(
+    request: DocumentAnalysisRequest,
+    position: { line: number; character: number },
+  ): HoverResult {
+    return createHoverResult(request, position, this.getHover(request.code, position));
+  }
+
+  /**
+   * Returns the definition and bounded source references for an object ID.
+   * This covers one stable semantic relation without pretending to be a
+   * complete AST/reference index.
+   */
+  analyzeNavigation(
+    request: DocumentAnalysisRequest,
+    position: { line: number; character: number },
+  ): NavigationResult {
+    return createNavigationResult(request, this.getNavigation(request.code, request.documentId, position));
+  }
+
+  private getNavigation(
+    code: string,
+    documentId: string,
+    position: { line: number; character: number },
+  ): NavigationResult['locations'] {
+    const lines = code.split('\n');
+    const definitions = new Map<string, NavigationResult['locations'][number]['range']>();
+    let inObjects = false;
+    let objectsIndent = -1;
+
+    const normalize = (value: string): string => {
+      const trimmed = value.trim();
+      if ((trimmed.startsWith('"') && trimmed.endsWith('"'))
+        || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+        return trimmed.slice(1, -1);
+      }
+      return trimmed;
     };
+
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      const line = lines[lineIndex];
+      const trimmed = line.trim();
+      const indent = line.search(/\S/);
+      if (trimmed === 'objects:') {
+        inObjects = true;
+        objectsIndent = indent;
+        continue;
+      }
+      if (inObjects && indent !== -1 && indent <= objectsIndent && trimmed !== '') {
+        inObjects = false;
+      }
+      if (!inObjects) continue;
+
+      const match = line.match(/^(\s*)("(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|[^:#][^:]*?)\s*:\s*$/);
+      if (!match || indent !== objectsIndent + 2) continue;
+      const rawId = match[2].trim();
+      const id = normalize(rawId);
+      const startCharacter = line.indexOf(rawId);
+      definitions.set(id, {
+        start: { line: lineIndex, character: startCharacter },
+        end: { line: lineIndex, character: startCharacter + rawId.length },
+      });
+    }
+
+    const tokenPattern = /"(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|[\w&-]+/g;
+    const line = lines[position.line] ?? '';
+    let selected: { value: string; range: NavigationResult['locations'][number]['range'] } | null = null;
+    for (const match of line.matchAll(tokenPattern)) {
+      const raw = match[0];
+      const startCharacter = match.index ?? 0;
+      const endCharacter = startCharacter + raw.length;
+      if (position.character >= startCharacter && position.character <= endCharacter) {
+        selected = {
+          value: normalize(raw),
+          range: {
+            start: { line: position.line, character: startCharacter },
+            end: { line: position.line, character: endCharacter },
+          },
+        };
+        break;
+      }
+    }
+    if (!selected || !definitions.has(selected.value)) return [];
+
+    const definition = definitions.get(selected.value)!;
+    const locations: NavigationResult['locations'] = [{
+      documentId,
+      range: definition,
+      targetId: selected.value,
+      kind: 'definition',
+    }];
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      for (const match of lines[lineIndex].matchAll(tokenPattern)) {
+        const raw = match[0];
+        const startCharacter = match.index ?? 0;
+        const range = {
+          start: { line: lineIndex, character: startCharacter },
+          end: { line: lineIndex, character: startCharacter + raw.length },
+        };
+        if (normalize(raw) !== selected.value
+          || (range.start.line === definition.start.line
+            && range.start.character === definition.start.character)) continue;
+        locations.push({ documentId, range, targetId: selected.value, kind: 'reference' });
+      }
+    }
+    return locations;
+  }
+
+  private getValidationReadiness(code: string, diagnostics: Diagnostic[]): ValidationReadiness {
+    if (code.trim().length === 0) return 'partial';
+    if (diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error)) {
+      return 'invalid';
+    }
+    // The language service performs structural/typed validation only. A
+    // resolve-ready claim belongs to the core-backed validation boundary.
+    return 'structurally-valid';
   }
 
   /**
