@@ -7,6 +7,7 @@ import {
   createAnalysisResult,
   createDiagnosticsResult,
   createHoverResult,
+  createMetadataResult,
   createNavigationResult,
   createValidationResult,
   getRecoveryState,
@@ -15,9 +16,11 @@ import {
   type DiagnosticsResult,
   type CompletionResult,
   type HoverResult,
+  type MetadataResult,
   type NavigationResult,
   type ValidationResult,
   type ValidationReadiness,
+  type ValidationTarget,
 } from './protocol';
 import { RELGEO_SCHEMA } from './schema';
 import { getAnalysisWorkPlan } from './analysis';
@@ -166,7 +169,7 @@ export class RelGeoLanguageService {
   /**
    * Provides diagnostics for a RelGeo document
    */
-  getDiagnostics(code: string): Diagnostic[] {
+  getDiagnostics(code: string, includeResolution = false): Diagnostic[] {
     const lines = code.split('\n');
     const findLineForPath = (pathStr?: string): number => {
       if (!pathStr) return 0;
@@ -198,7 +201,7 @@ export class RelGeoLanguageService {
 
     return collectDiagnostics(code, {
       mode: 'validate',
-      includeResolution: false,
+      includeResolution,
     }).map((diagnostic) => {
       const fallbackLine = findLineForPath(
         diagnostic.path ?? (diagnostic.objectId ? `objects.${diagnostic.objectId}` : undefined),
@@ -240,8 +243,9 @@ export class RelGeoLanguageService {
    * responses that no longer match their active document/request.
    */
   analyzeDocument(request: DocumentAnalysisRequest): DocumentAnalysisResult {
-    const diagnostics = this.getDiagnostics(request.code);
-    const readiness = this.getValidationReadiness(request.code, diagnostics);
+    const validationTarget = request.validationTarget ?? 'structural';
+    const diagnostics = this.getDiagnostics(request.code, validationTarget !== 'structural');
+    const readiness = this.getValidationReadiness(request.code, diagnostics, validationTarget);
     return createAnalysisResult(
       request,
       readiness,
@@ -257,8 +261,9 @@ export class RelGeoLanguageService {
   }
 
   analyzeValidation(request: DocumentAnalysisRequest): ValidationResult {
-    const diagnostics = this.getDiagnostics(request.code);
-    const readiness = this.getValidationReadiness(request.code, diagnostics);
+    const validationTarget = request.validationTarget ?? 'structural';
+    const diagnostics = this.getDiagnostics(request.code, validationTarget !== 'structural');
+    const readiness = this.getValidationReadiness(request.code, diagnostics, validationTarget);
     return createValidationResult(
       request,
       readiness,
@@ -279,6 +284,105 @@ export class RelGeoLanguageService {
     position: { line: number; character: number },
   ): HoverResult {
     return createHoverResult(request, position, this.getHover(request.code, position));
+  }
+
+  /**
+   * Returns bounded source metadata without claiming resolved geometry values.
+   * Core remains the source of truth for semantic/runtime metadata; this
+   * producer only projects stable object identity, declared type ranges, and
+   * bounded reference-shaped fields. It does not resolve those references.
+   */
+  analyzeMetadata(request: DocumentAnalysisRequest): MetadataResult {
+    return createMetadataResult(request, this.getMetadata(request.code));
+  }
+
+  private getMetadata(code: string): MetadataResult['entries'] {
+    const lines = code.split('\n');
+    const entries: MetadataResult['entries'] = [];
+    let inObjects = false;
+    let objectsIndent = -1;
+    let currentId: { id: string; range: { start: { line: number; character: number }; end: { line: number; character: number } } } | null = null;
+
+    const unquote = (value: string): string => {
+      const trimmed = value.trim();
+      if ((trimmed.startsWith('"') && trimmed.endsWith('"'))
+        || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+        return trimmed.slice(1, -1);
+      }
+      return trimmed;
+    };
+
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      const line = lines[lineIndex];
+      const trimmed = line.trim();
+      const indent = line.search(/\S/);
+      if (trimmed === 'objects:') {
+        inObjects = true;
+        objectsIndent = indent;
+        continue;
+      }
+      if (!inObjects || indent === -1) continue;
+      if (indent <= objectsIndent && trimmed !== '') {
+        inObjects = false;
+        currentId = null;
+        continue;
+      }
+
+      const objectMatch = line.match(/^(\s*)("(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|[^:#][^:]*?)\s*:\s*$/);
+      if (objectMatch && indent === objectsIndent + 2) {
+        const rawId = objectMatch[2].trim();
+        const id = unquote(rawId);
+        const startCharacter = line.indexOf(rawId);
+        const range = {
+          start: { line: lineIndex, character: startCharacter },
+          end: { line: lineIndex, character: startCharacter + rawId.length },
+        };
+        currentId = { id, range };
+        entries.push({
+          key: `object.${id}.id`,
+          value: id,
+          range,
+          targetId: id,
+        });
+        continue;
+      }
+
+      if (!currentId || indent !== objectsIndent + 4) continue;
+      const typeMatch = line.match(/^\s*type\s*:\s*("(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|[^\s#]+)/);
+      if (typeMatch) {
+        const rawType = typeMatch[1];
+        const type = unquote(rawType);
+        const startCharacter = line.indexOf(rawType, objectsIndent + 4);
+        entries.push({
+          key: `object.${currentId.id}.type`,
+          value: type,
+          range: {
+            start: { line: lineIndex, character: startCharacter },
+            end: { line: lineIndex, character: startCharacter + rawType.length },
+          },
+          targetId: currentId.id,
+        });
+      }
+
+      const referenceMatch = line.match(/^\s*(from|through|to|target|use)\s*:\s*("(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'|[^\s#]+)\s*(?:#.*)?$/);
+      if (referenceMatch) {
+        const field = referenceMatch[1];
+        const rawTarget = referenceMatch[2];
+        const targetId = unquote(rawTarget);
+        const startCharacter = line.indexOf(rawTarget, objectsIndent + 4);
+        entries.push({
+          key: `object.${currentId.id}.${field}`,
+          value: targetId,
+          range: {
+            start: { line: lineIndex, character: startCharacter },
+            end: { line: lineIndex, character: startCharacter + rawTarget.length },
+          },
+          targetId,
+        });
+      }
+    }
+
+    return entries;
   }
 
   /**
@@ -381,13 +485,17 @@ export class RelGeoLanguageService {
     return locations;
   }
 
-  private getValidationReadiness(code: string, diagnostics: Diagnostic[]): ValidationReadiness {
+  private getValidationReadiness(
+    code: string,
+    diagnostics: Diagnostic[],
+    target: ValidationTarget = 'structural',
+  ): ValidationReadiness {
     if (code.trim().length === 0) return 'partial';
     if (diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error)) {
       return 'invalid';
     }
-    // The language service performs structural/typed validation only. A
-    // resolve-ready claim belongs to the core-backed validation boundary.
+    if (target === 'semantic') return 'semantically-valid';
+    if (target === 'resolve-ready') return 'resolve-ready';
     return 'structurally-valid';
   }
 
@@ -467,6 +575,26 @@ export class RelGeoLanguageService {
       }
     }
 
+    // Keep syntax/field hover useful when parsing or resolution is incomplete.
+    // The completion catalog is the bounded source for this fallback; it does
+    // not invent semantic values or documentation outside the active context.
+    const contextualItem = this.getCompletions(code, position)
+      .find((item) => item.label === fullWord);
+    if (contextualItem) {
+      const documentation = typeof contextualItem.documentation === 'string'
+        ? contextualItem.documentation
+        : contextualItem.documentation?.value;
+      const heading = contextualItem.kind === CompletionItemKind.Class
+        ? `Object type: ${fullWord}`
+        : `RelGeo field: ${fullWord}`;
+      const detail = contextualItem.detail ? ` (${contextualItem.detail})` : '';
+      const body = documentation ?? 'Contextual RelGeo syntax entry.';
+      return {
+        contents: { kind: 'markdown', value: `**${heading}**${detail}\n\n${body}` },
+        range: hoverRange,
+      };
+    }
+
     return null;
   }
 
@@ -478,15 +606,52 @@ export class RelGeoLanguageService {
     const line = code.split('\n')[position.line] ?? '';
     const beforeCursor = line.slice(0, position.character);
     const token = beforeCursor.match(/[\w\d_&-]*$/)?.[0] ?? '';
-    const range = {
-      start: { line: position.line, character: position.character - token.length },
-      end: { line: position.line, character: position.character },
-    };
+    const fieldPrefix = beforeCursor.match(/^\s*([\w\d_&-]+)\s*:\s*$/);
+    const fieldKey = fieldPrefix?.[1];
+    const fieldStart = fieldKey === undefined ? -1 : beforeCursor.indexOf(fieldKey);
+    const isRecoveringFieldTypo = fieldKey !== undefined
+      && fieldStart >= 0
+      && !items.some((item) => item.label === fieldKey)
+      && items.some((item) => this.isAtMostOneEditAway(fieldKey, item.label));
+    const range = isRecoveringFieldTypo
+      ? {
+          start: { line: position.line, character: fieldStart },
+          end: { line: position.line, character: fieldStart + fieldKey.length },
+        }
+      : {
+          start: { line: position.line, character: position.character - token.length },
+          end: { line: position.line, character: position.character },
+        };
 
     return items.map((item) => ({
       ...item,
       textEdit: item.textEdit ?? { range, newText: item.label },
     }));
+  }
+
+  private isAtMostOneEditAway(left: string, right: string): boolean {
+    if (Math.abs(left.length - right.length) > 1) return false;
+    if (left === right) return true;
+
+    let leftIndex = 0;
+    let rightIndex = 0;
+    let edits = 0;
+    while (leftIndex < left.length && rightIndex < right.length) {
+      if (left[leftIndex] === right[rightIndex]) {
+        leftIndex += 1;
+        rightIndex += 1;
+        continue;
+      }
+      edits += 1;
+      if (edits > 1) return false;
+      if (left.length > right.length) leftIndex += 1;
+      else if (right.length > left.length) rightIndex += 1;
+      else {
+        leftIndex += 1;
+        rightIndex += 1;
+      }
+    }
+    return edits + (left.length - leftIndex) + (right.length - rightIndex) <= 1;
   }
 
   private getCompletionsInternal(code: string, position: { line: number; character: number }): CompletionItem[] {
@@ -715,6 +880,13 @@ export class RelGeoLanguageService {
           return OBJECT_TYPES;
         }
 
+        const fieldItems = getCompletionsForType(objectType);
+        if (currentKey && /^\s*[^:#\s]+\s*:\s*$/.test(currentLine)
+          && !fieldItems.some((item) => item.label === currentKey)) {
+          const typoMatches = fieldItems.filter((item) => this.isAtMostOneEditAway(currentKey, item.label));
+          if (typoMatches.length > 0) return typoMatches;
+        }
+
         // Expression value context: fields that accept geometry function expressions
         const EXPRESSION_VALUE_KEYS_NESTED = ['at', 'from', 'to', 'center', 'through', 'value'];
         const onExpressionField = EXPRESSION_VALUE_KEYS_NESTED.some(k => currentLine.trim().startsWith(k + ':'));
@@ -728,7 +900,7 @@ export class RelGeoLanguageService {
           );
         }
 
-        return getCompletionsForType(objectType);
+        return fieldItems;
       }
       
       // If we are at the object ID level (objects -> [here])

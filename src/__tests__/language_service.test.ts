@@ -977,6 +977,22 @@ describe('selected editor-service contracts', () => {
       .toContain('rect');
   });
 
+  it('recovers a one-edit object-field typo without broadening the result set', () => {
+    const code = `objects:
+  segment:
+    type: line
+    fro: `;
+    const result = svc.getCompletions(code, { line: 3, character: 9 });
+    expect(result.map((item) => item.label)).toEqual(['from']);
+    expect(result[0].textEdit).toMatchObject({
+      range: {
+        start: { line: 3, character: 4 },
+        end: { line: 3, character: 7 },
+      },
+      newText: 'from',
+    });
+  });
+
   it('attaches exact ranges to hover results', () => {
     const code = `objects:
   origin:
@@ -988,6 +1004,22 @@ describe('selected editor-service contracts', () => {
       start: { line: 1, character: 2 },
       end: { line: 1, character: 8 },
     });
+  });
+
+  it('provides bounded syntax and field hover when the document is incomplete', () => {
+    const code = `objects:
+  unfinished:
+    type: rect
+    size:
+`;
+    const fieldHover = svc.getHover(code, { line: 3, character: 6 });
+    expect(fieldHover?.contents).toMatchObject({
+      kind: 'markdown',
+    });
+    expect(JSON.stringify(fieldHover?.contents)).toContain('RelGeo field: size');
+
+    const rootHover = svc.getHover('objects:', { line: 0, character: 3 });
+    expect(JSON.stringify(rootHover?.contents)).toContain('Geometric objects definition');
   });
 
   it('keeps independent incomplete-source diagnostics instead of returning only the first error', () => {

@@ -29,6 +29,9 @@ export type ValidationReadiness =
   | 'semantically-valid'
   | 'resolve-ready';
 
+/** Requested validation boundary; structural remains the backwards-compatible default. */
+export type ValidationTarget = 'structural' | 'semantic' | 'resolve-ready';
+
 /** Recovery describes the current source sequence, not the host preview UI. */
 export type RecoveryState = 'invalid' | 'partial' | 'recovered' | 'stable';
 export type ResultDisposition = 'current' | 'stale';
@@ -76,6 +79,8 @@ export interface DocumentAnalysisRequest extends DocumentIdentity {
   /** Optional source/content revision supplied by the host. */
   sourceRevision?: string;
   provenance?: ResultProvenance[];
+  /** Optional core-backed validation target; omitted means structural only. */
+  validationTarget?: ValidationTarget;
   /** Previous same-document state lets the stateless service label recovery. */
   previousAnalysis?: PreviousAnalysisState;
   /** Previous source is optional and only used for measured work planning. */
@@ -178,16 +183,17 @@ export function createResultIdentity<K extends ResultKind>(
   request: DocumentAnalysisRequest,
   resultKind: K,
 ): ResultIdentity & { resultKind: K } {
+  const specVersion = request.specVersion ?? LANGUAGE_SERVICE_SPEC_VERSION;
   return {
     protocolVersion: LANGUAGE_SERVICE_PROTOCOL_VERSION,
-    specVersion: request.specVersion ?? LANGUAGE_SERVICE_SPEC_VERSION,
+    specVersion,
     documentId: request.documentId,
     version: request.version,
     requestId: request.requestId,
     positionEncoding: POSITION_ENCODING,
     resultKind,
     ...(request.sourceRevision === undefined ? {} : { sourceRevision: request.sourceRevision }),
-    ...(request.provenance === undefined ? {} : { provenance: request.provenance }),
+    provenance: request.provenance ?? [{ source: 'language-service', specVersion }],
   };
 }
 

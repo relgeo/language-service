@@ -28,6 +28,7 @@ describe('language-service protocol vocabulary', () => {
       service.analyzeValidation(request),
       service.analyzeCompletion(request, { line: 0, character: 0 }),
       service.analyzeHover(request, { line: 0, character: 0 }),
+      service.analyzeMetadata(request),
       createMetadataResult(request, [{ key: 'type', value: 'point', range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } } }]),
       createNavigationResult(request, [{
           documentId: 'doc-1',
@@ -53,6 +54,17 @@ describe('language-service protocol vocabulary', () => {
     }
   });
 
+  it('adds producer provenance when a host does not supply provenance', () => {
+    const result = service.analyzeValidation({
+      ...request,
+      provenance: undefined,
+    });
+
+    expect(result.provenance).toEqual([
+      { source: 'language-service', specVersion: '0.5' },
+    ]);
+  });
+
   it('defines zero-based UTF-16 half-open ranges for completion and hover', () => {
     const completion = service.analyzeCompletion(request, { line: 0, character: 4 });
     const hover = service.analyzeHover({ ...request, code: 'objects:\n  origin:\n' }, { line: 1, character: 8 });
@@ -61,6 +73,86 @@ describe('language-service protocol vocabulary', () => {
     expect(completion.items.every((item) => item.textEdit)).toBe(true);
     expect(hover.position).toEqual({ line: 1, character: 8 });
     expect(hover.hover).toBeNull();
+  });
+
+  it('produces bounded object metadata with exact ranges and target identity', () => {
+    const result = service.analyzeMetadata({
+      ...request,
+      code: 'objects:\n  "origin-node":\n    type: point\n',
+    });
+
+    expect(result).toMatchObject({
+      resultKind: 'metadata',
+      protocolVersion: '0.2',
+      specVersion: '0.5',
+      documentId: 'doc-1',
+      requestId: 'request-7',
+      positionEncoding: 'utf-16',
+      provenance: request.provenance,
+    });
+    expect(result.entries).toEqual([
+      {
+        key: 'object.origin-node.id',
+        value: 'origin-node',
+        range: {
+          start: { line: 1, character: 2 },
+          end: { line: 1, character: 15 },
+        },
+        targetId: 'origin-node',
+      },
+      {
+        key: 'object.origin-node.type',
+        value: 'point',
+        range: {
+          start: { line: 2, character: 10 },
+          end: { line: 2, character: 15 },
+        },
+        targetId: 'origin-node',
+      },
+    ]);
+  });
+
+  it('projects bounded reference-shaped metadata with exact ranges', () => {
+    const result = service.analyzeMetadata({
+      ...request,
+      code: 'objects:\n  edge:\n    type: line\n    from: origin\n    to: "finish-point" # quoted target\n',
+    });
+
+    expect(result.entries.filter((entry) => entry.key.includes('.from') || entry.key.includes('.to'))).toEqual([
+      {
+        key: 'object.edge.from',
+        value: 'origin',
+        range: {
+          start: { line: 3, character: 10 },
+          end: { line: 3, character: 16 },
+        },
+        targetId: 'origin',
+      },
+      {
+        key: 'object.edge.to',
+        value: 'finish-point',
+        range: {
+          start: { line: 4, character: 8 },
+          end: { line: 4, character: 22 },
+        },
+        targetId: 'finish-point',
+      },
+    ]);
+  });
+
+  it('keeps metadata bounded when source is incomplete', () => {
+    const result = service.analyzeMetadata({
+      ...request,
+      code: 'objects:\n  unfinished:\n    typ: poi',
+    });
+
+    expect(result.entries).toEqual([
+      expect.objectContaining({
+        key: 'object.unfinished.id',
+        value: 'unfinished',
+      }),
+    ]);
+    expect(result.entries.some((entry) => entry.key.endsWith('.type'))).toBe(false);
   });
 
   it('navigates an object reference to its definition with bounded references', () => {
@@ -116,6 +208,32 @@ describe('language-service protocol vocabulary', () => {
       ...request,
       code: 'objects:\n  first:\n    type: line\n',
     }).readiness).toBe('invalid');
+  });
+
+  it('opts into core-backed semantic and resolve-ready validation explicitly', () => {
+    const validCode = 'objects:\n  origin:\n    type: point\n    at: [0, 0]\n';
+
+    expect(service.analyzeValidation({
+      ...request,
+      code: validCode,
+      validationTarget: 'semantic',
+    }).readiness).toBe('semantically-valid');
+    expect(service.analyzeValidation({
+      ...request,
+      code: validCode,
+      validationTarget: 'resolve-ready',
+    }).readiness).toBe('resolve-ready');
+  });
+
+  it('does not overclaim resolve-ready when core reports a semantic reference error', () => {
+    const result = service.analyzeValidation({
+      ...request,
+      validationTarget: 'resolve-ready',
+      code: 'objects:\n  edge:\n    type: line\n    from: missing\n    to: [1, 1]\n',
+    });
+
+    expect(result.readiness).toBe('invalid');
+    expect(result.diagnostics.some((diagnostic) => diagnostic.severity === 1)).toBe(true);
   });
 
   it('rejects stale results when any document or request identity changes', () => {
