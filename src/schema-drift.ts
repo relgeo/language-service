@@ -47,6 +47,7 @@ export const ACTIVE_SCHEMA_VOCABULARY = {
     'point', 'line', 'rect', 'circle', 'ellipse', 'group', 'text', 'path',
     'polygon', 'clone', 'arc', 'cubic', 'quadratic', 'repeat', 'divide',
     'collection', 'component', 'dimension', 'annotation', 'boolean', 'split',
+    'translate', 'rotate', 'scale', 'mirror', 'reverse',
   ],
   parameterFields: ['type', 'default', 'min', 'max', 'step', 'label', 'options'],
   viewFields: ['target', 'scale', 'meta', 'filter'],

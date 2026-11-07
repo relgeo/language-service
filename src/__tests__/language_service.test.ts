@@ -718,6 +718,19 @@ objects:
     expect(labels).toContain('annotation');
   });
 
+  it('keeps geometry-operation types and field completions aligned with the v0.5 contract', () => {
+    const labels = OBJECT_TYPES.map(c => c.label);
+    for (const type of ['translate', 'rotate', 'scale', 'mirror', 'reverse']) {
+      expect(labels).toContain(type);
+      expect(RELGEO_SCHEMA.definitions.object.properties.type.enum).toContain(type);
+    }
+    expect(getCompletionsForType('translate').map(f => f.label)).toEqual(expect.arrayContaining(['target', 'by']));
+    expect(getCompletionsForType('rotate').map(f => f.label)).toEqual(expect.arrayContaining(['target', 'angle', 'origin']));
+    expect(getCompletionsForType('scale').map(f => f.label)).toEqual(expect.arrayContaining(['target', 'factor', 'origin']));
+    expect(getCompletionsForType('mirror').map(f => f.label)).toEqual(expect.arrayContaining(['target', 'axis', 'origin']));
+    expect(getCompletionsForType('reverse').map(f => f.label)).toEqual(expect.arrayContaining(['target']));
+  });
+
   it('suggests holes on rect, circle, and polygon (polymorphic holes parity)', () => {
     const rectLabels = getCompletionsForType('rect').map(f => f.label);
     expect(rectLabels).toContain('holes');

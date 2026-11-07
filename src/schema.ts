@@ -162,7 +162,7 @@ export const RELGEO_SCHEMA = {
     "object": {
       "type": "object",
       "properties": {
-        "type": { "enum": ["point", "line", "rect", "circle", "ellipse", "group", "text", "path", "polygon", "clone", "arc", "cubic", "quadratic", "repeat", "divide", "collection", "component", "dimension", "annotation", "boolean", "split"] },
+        "type": { "enum": ["point", "line", "rect", "circle", "ellipse", "group", "text", "path", "polygon", "clone", "arc", "cubic", "quadratic", "repeat", "divide", "collection", "component", "dimension", "annotation", "boolean", "split", "translate", "rotate", "scale", "mirror", "reverse"] },
         "meta": { 
           "type": "object",
           "properties": {
@@ -462,6 +462,58 @@ export const RELGEO_SCHEMA = {
               "pick": { "enum": ["first", "last"] }
             },
             "required": ["target", "at"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "translate" } } },
+          "then": {
+            "properties": {
+              "target": { "type": "string" },
+              "by": { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 2 }
+            },
+            "required": ["target", "by"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "rotate" } } },
+          "then": {
+            "properties": {
+              "target": { "type": "string" },
+              "angle": { "type": ["string", "number"] },
+              "origin": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 2 }] }
+            },
+            "required": ["target", "angle"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "scale" } } },
+          "then": {
+            "properties": {
+              "target": { "type": "string" },
+              "factor": { "oneOf": [{ "type": ["string", "number"] }, { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 2 }] },
+              "origin": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 2 }] }
+            },
+            "required": ["target", "factor"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "mirror" } } },
+          "then": {
+            "properties": {
+              "target": { "type": "string" },
+              "axis": { "enum": ["x", "y", "both"] },
+              "origin": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 2 }] }
+            },
+            "required": ["target", "axis"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "reverse" } } },
+          "then": {
+            "properties": {
+              "target": { "type": "string" }
+            },
+            "required": ["target"]
           }
         },
         {

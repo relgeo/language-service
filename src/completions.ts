@@ -39,6 +39,11 @@ export const OBJECT_TYPES: CompletionItem[] = [
   { label: 'annotation', kind: CompletionItemKind.Class },
   { label: 'boolean', kind: CompletionItemKind.Class },
   { label: 'split', kind: CompletionItemKind.Class },
+  { label: 'translate', kind: CompletionItemKind.Class },
+  { label: 'rotate', kind: CompletionItemKind.Class },
+  { label: 'scale', kind: CompletionItemKind.Class },
+  { label: 'mirror', kind: CompletionItemKind.Class },
+  { label: 'reverse', kind: CompletionItemKind.Class },
 ];
 
 export const ANCHORS: CompletionItem[] = [
@@ -253,6 +258,38 @@ export const SPLIT_FIELDS: CompletionItem[] = [
   { label: 'pick', kind: CompletionItemKind.Property, documentation: 'Optional single-result selector: first or last' },
 ];
 
+export const TRANSLATE_FIELDS: CompletionItem[] = [
+  ...COMMON_FIELDS,
+  { label: 'target', kind: CompletionItemKind.Property, documentation: 'Geometry object to translate' },
+  { label: 'by', kind: CompletionItemKind.Property, documentation: 'Translation vector [dx, dy]' },
+];
+
+export const ROTATE_FIELDS: CompletionItem[] = [
+  ...COMMON_FIELDS,
+  { label: 'target', kind: CompletionItemKind.Property, documentation: 'Geometry object to rotate' },
+  { label: 'angle', kind: CompletionItemKind.Property, documentation: 'Rotation angle' },
+  { label: 'origin', kind: CompletionItemKind.Property, documentation: 'Optional rotation origin' },
+];
+
+export const SCALE_FIELDS: CompletionItem[] = [
+  ...COMMON_FIELDS,
+  { label: 'target', kind: CompletionItemKind.Property, documentation: 'Geometry object to scale' },
+  { label: 'factor', kind: CompletionItemKind.Property, documentation: 'Positive scalar or [sx, sy] scale factor' },
+  { label: 'origin', kind: CompletionItemKind.Property, documentation: 'Optional scale origin' },
+];
+
+export const MIRROR_FIELDS: CompletionItem[] = [
+  ...COMMON_FIELDS,
+  { label: 'target', kind: CompletionItemKind.Property, documentation: 'Geometry object to mirror' },
+  { label: 'axis', kind: CompletionItemKind.Property, documentation: 'Mirror axis: x, y, or both' },
+  { label: 'origin', kind: CompletionItemKind.Property, documentation: 'Optional mirror origin' },
+];
+
+export const REVERSE_FIELDS: CompletionItem[] = [
+  ...COMMON_FIELDS,
+  { label: 'target', kind: CompletionItemKind.Property, documentation: 'Traversable geometry object to reverse' },
+];
+
 export const COMPONENT_FIELDS: CompletionItem[] = [
   ...COMMON_FIELDS,
   ON_FIELD,
@@ -331,6 +368,11 @@ export function getCompletionsForType(type?: string): CompletionItem[] {
     case 'divide': return DIVIDE_FIELDS;
     case 'collection': return COLLECTION_FIELDS;
     case 'split': return SPLIT_FIELDS;
+    case 'translate': return TRANSLATE_FIELDS;
+    case 'rotate': return ROTATE_FIELDS;
+    case 'scale': return SCALE_FIELDS;
+    case 'mirror': return MIRROR_FIELDS;
+    case 'reverse': return REVERSE_FIELDS;
     case 'component': return COMPONENT_FIELDS;
     case 'dimension': return DIMENSION_FIELDS;
     case 'annotation': return ANNOTATION_FIELDS;
