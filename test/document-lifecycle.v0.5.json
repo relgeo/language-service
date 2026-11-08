@@ -1,0 +1,15 @@
+{
+  "documentId": "fixture-document",
+  "initialVersion": 1,
+  "initialCode": "objects:\n  origin:\n    type: point\n    at: [0, 0]\n",
+  "change": {
+    "version": 2,
+    "range": {
+      "start": { "line": 3, "character": 8 },
+      "end": { "line": 3, "character": 14 }
+    },
+    "rangeLength": 6,
+    "text": "[1, 0]"
+  },
+  "expectedCode": "objects:\n  origin:\n    type: point\n    at: [1, 0]\n"
+}

@@ -230,11 +230,37 @@ const langService = new RelGeoLanguageService();
 
 const diagnostics = langService.getDiagnostics(code);
 
+// Opt into core-backed resolution diagnostics, including constraints.
+const semanticDiagnostics = langService.getDiagnostics(code, true);
+
 const completions = langService.getCompletions(code, {
   line: 10,
   character: 5,
 });
 ```
+
+Untuk editor yang mengelola document identity dan versioning, gunakan lifecycle
+manager agar full/ranged change, stale diagnostics, dan cancellation mengikuti
+kontrak yang sama:
+
+```typescript
+import { LanguageServiceDocumentManager } from '@relgeo/language-service';
+
+const documents = new LanguageServiceDocumentManager();
+documents.openDocument({ documentId: 'editor-1', version: 0, code });
+documents.changeDocument({
+  documentId: 'editor-1',
+  version: 1,
+  changes: [{ text: nextCode }],
+});
+const response = documents.analyze({ documentId: 'editor-1', requestId: 'request-1' });
+// response.result and response.publication share document/version/request identity.
+```
+
+Ranged changes memakai posisi zero-based UTF-16 half-open. Version harus naik
+satu per perubahan; request yang sama bersifat idempotent, sedangkan hasil dari
+version lama ditolak sebagai stale. Manager ini tidak melakukan Save, autosave,
+filesystem write, atau undo/redo.
 
 ---
 
@@ -300,7 +326,16 @@ Main service untuk diagnostics, completions, dan schema access.
 
 Melakukan parsing dan validasi dokumen RelGeo.
 
-Menghasilkan diagnostics yang kompatibel dengan pola LSP.
+Menghasilkan diagnostics yang kompatibel dengan pola LSP sekaligus
+mempertahankan `phase`, stable `code`, `path`, `objectId`, `origin`,
+`dependencyChain`, severity, UTF-16 range, dan core provenance. Argumen kedua
+`includeResolution` bersifat opt-in agar structural diagnostics tetap cepat;
+ketika aktif, post-resolve `CONSTRAINT_VIOLATION` juga diproyeksikan.
+
+Diagnostic yang tidak memiliki hasil semantik mengembalikan daftar kosong atau
+partial result secara aman. Dependency chain dipublikasikan sebagai
+`relatedInformation` anchors; adapter host tetap bertanggung jawab atas
+rendering dan source navigation.
 
 Contoh:
 

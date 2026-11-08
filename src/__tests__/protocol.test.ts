@@ -3,11 +3,14 @@ import { RelGeoLanguageService } from '../service';
 import {
   createMetadataResult,
   createNavigationResult,
+  createSchemaResult,
+  createTokensResult,
   acceptCurrentDocumentAnalysis,
   getDocumentAnalysisDisposition,
   isCurrentDocumentAnalysis,
   isStaleDocumentAnalysis,
   serializeLanguageServiceResult,
+  DocumentProtocolError,
 } from '../protocol';
 
 const service = new RelGeoLanguageService();
@@ -29,6 +32,8 @@ describe('language-service protocol vocabulary', () => {
       service.analyzeCompletion(request, { line: 0, character: 0 }),
       service.analyzeHover(request, { line: 0, character: 0 }),
       service.analyzeMetadata(request),
+      createSchemaResult(request, service.getSchema()),
+      createTokensResult(request, service.getSemanticTokens(request.code)),
       createMetadataResult(request, [{ key: 'type', value: 'point', range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } } }]),
       createNavigationResult(request, [{
           documentId: 'doc-1',
@@ -73,6 +78,13 @@ describe('language-service protocol vocabulary', () => {
     expect(completion.items.every((item) => item.textEdit)).toBe(true);
     expect(hover.position).toEqual({ line: 1, character: 8 });
     expect(hover.hover).toBeNull();
+  });
+
+  it('rejects malformed editor positions before producing a result', () => {
+    expect(() => service.analyzeCompletion(request, { line: -1, character: 0 }))
+      .toThrowError(expect.objectContaining({ code: 'INVALID_CHANGE_RANGE' } satisfies Partial<DocumentProtocolError>));
+    expect(() => service.analyzeHover(request, { line: 0, character: 1.5 }))
+      .toThrowError(expect.objectContaining({ code: 'INVALID_CHANGE_RANGE' } satisfies Partial<DocumentProtocolError>));
   });
 
   it('produces bounded object metadata with exact ranges and target identity', () => {

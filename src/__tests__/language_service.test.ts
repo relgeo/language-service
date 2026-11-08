@@ -22,7 +22,7 @@ import {
   REPEAT_ALONG_FIELDS,
   SPLIT_FIELDS,
 } from '../completions';
-import { CompletionItemKind } from 'vscode-languageserver-types';
+import { CompletionItemKind, DiagnosticSeverity } from 'vscode-languageserver-types';
 import { getSchemaDriftReport } from '../schema-drift';
 import { isCurrentDocumentAnalysis, isStaleDocumentAnalysis } from '../protocol';
 
@@ -810,6 +810,26 @@ objects:
     expect(labels).toContain('holes');
   });
 
+  it('quotes punctuation-heavy completion edits without replacing the quote delimiter', () => {
+    const code = `objects:
+  "front&detail":
+    type: line
+  "front&detail-copy":
+    type: line
+  edge:
+    type: line
+    from: "front&`;
+    const result = svc.getCompletions(code, { line: 7, character: 18 });
+    const item = result.find((candidate) => candidate.label === 'front&detail');
+    expect(item?.textEdit).toMatchObject({
+      range: {
+        start: { line: 7, character: 11 },
+        end: { line: 7, character: 18 },
+      },
+      newText: '"front&detail"',
+    });
+  });
+
   it('supports dot-notation completions for quoted object ids with punctuation', () => {
     const code = `objects:
   "front&detail":
@@ -1019,6 +1039,20 @@ describe('selected editor-service contracts', () => {
     });
   });
 
+  it('resolves hover for quoted punctuation-heavy object ids', () => {
+    const code = `objects:
+  "front&detail":
+    type: point
+    at: [1, 2]
+`;
+    const hover = svc.getHover(code, { line: 1, character: 10 });
+    expect(JSON.stringify(hover?.contents)).toContain('Object: front&detail');
+    expect(hover?.range).toEqual({
+      start: { line: 1, character: 3 },
+      end: { line: 1, character: 15 },
+    });
+  });
+
   it('provides bounded syntax and field hover when the document is incomplete', () => {
     const code = `objects:
   unfinished:
@@ -1035,6 +1069,18 @@ describe('selected editor-service contracts', () => {
     expect(JSON.stringify(rootHover?.contents)).toContain('Geometric objects definition');
   });
 
+  it('explains active enum values from the documentation catalog', () => {
+    const code = `objects:
+  panel:
+    type: rect
+    meta:
+      role: centerline
+`;
+    const hover = svc.getHover(code, { line: 4, character: 19 });
+    expect(JSON.stringify(hover?.contents)).toContain('centerline');
+    expect(JSON.stringify(hover?.contents)).toContain('Visibility role');
+  });
+
   it('keeps independent incomplete-source diagnostics instead of returning only the first error', () => {
     const code = `objects:
   first:
@@ -1047,6 +1093,73 @@ describe('selected editor-service contracts', () => {
     expect(new Set(diagnostics.map((diagnostic) => diagnostic.code))).toEqual(
       new Set(['MISSING_REQUIRED_FIELD']),
     );
+  });
+
+  it('preserves core diagnostic phase, path, provenance, and dependency related information', () => {
+    const validation = svc.analyzeDiagnostics({
+      documentId: 'diagnostics-doc',
+      version: 1,
+      requestId: 'diagnostics-validation',
+      code: `objects:
+  edge:
+    type: line
+    from: missing
+    to: [1, 1]
+`,
+      validationTarget: 'semantic',
+    });
+    expect(validation.diagnostics[0]).toMatchObject({
+      code: 'UNKNOWN_IDENTIFIER',
+      phase: 'validate',
+      path: 'objects.edge.from',
+      provenance: [{ source: 'core', specVersion: '0.5' }],
+      range: {
+          start: { line: 3, character: 4 },
+      },
+    });
+
+    const cycle = svc.getDiagnostics(`objects:
+  A:
+    type: point
+    at: B
+  B:
+    type: point
+    at: A
+`, true);
+    const cycleDiagnostic = cycle.find((diagnostic) => diagnostic.code === 'CIRCULAR_DEPENDENCY');
+    expect(cycleDiagnostic).toMatchObject({
+      phase: 'resolve',
+      dependencyChain: ['A', 'B', 'A'],
+      relatedInformation: [
+        { message: 'Dependency 1: A' },
+        { message: 'Dependency 2: B' },
+        { message: 'Dependency 3: A' },
+      ],
+    });
+  });
+
+  it('projects post-resolve constraint diagnostics only when semantic resolution is requested', () => {
+    const code = `version: 0.5
+objects:
+  first:
+    type: point
+    at: [0, 0]
+  second:
+    type: point
+    at: [10, 10]
+constraints:
+  - align:
+      target: first
+      with: second
+`;
+    expect(svc.getDiagnostics(code).some((diagnostic) => diagnostic.phase === 'constraint')).toBe(false);
+    const diagnostics = svc.getDiagnostics(code, true);
+    expect(diagnostics.some((diagnostic) => diagnostic.code === 'CONSTRAINT_VIOLATION')).toBe(true);
+    expect(diagnostics.find((diagnostic) => diagnostic.code === 'CONSTRAINT_VIOLATION')).toMatchObject({
+      phase: 'constraint',
+      severity: DiagnosticSeverity.Error,
+      provenance: [{ source: 'core', specVersion: '0.5' }],
+    });
   });
 });
 

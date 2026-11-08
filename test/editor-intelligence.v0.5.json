@@ -1,0 +1,15 @@
+{
+  "fixtureVersion": "0.5",
+  "documentId": "editor-intelligence",
+  "sourceRevision": "fixture-editor-intelligence-v1",
+  "code": "objects:\n  first:\n    type: point\n    at: [0, 0]\n  second:\n    type: point\n    at: [10, 10]\nconstraints:\n  - align:\n      target: first\n      with: second\n",
+  "expected": {
+    "structuralDiagnostics": 0,
+    "semanticDiagnosticCode": "CONSTRAINT_VIOLATION",
+    "semanticDiagnosticPhase": "constraint",
+    "positionEncoding": "utf-16",
+    "hoverObjectId": "first",
+    "quotedCompletionLabel": "front&detail",
+    "quotedCompletionText": "\"front&detail\""
+  }
+}
