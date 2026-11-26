@@ -1,6 +1,6 @@
 {
   "name": "@relgeo/language-service",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Language intelligence (completions, diagnostics, schema) for the RelGeo DSL",
   "homepage": "https://relgeo.github.io/",
   "repository": {
