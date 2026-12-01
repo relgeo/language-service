@@ -1,4 +1,4 @@
-import { COMPLETION_CATALOGS, getCompletionsForType, KEYWORDS, OBJECT_TYPES } from './completions';
+import { COMPLETION_CATALOGS, getCompletionsForType, KEYWORDS, OBJECT_TYPES, SCENE_FIELDS } from './completions';
 import { RELGEO_SCHEMA } from './schema';
 
 export type SchemaDriftCategory =
@@ -8,6 +8,7 @@ export type SchemaDriftCategory =
   | 'parameter-fields'
   | 'view-fields'
   | 'sheet-fields'
+  | 'scene-fields'
   | 'presentation-fields';
 
 export interface SchemaDriftDifference {
@@ -26,6 +27,7 @@ export interface SchemaDriftReport {
     parameterFields: number;
     viewFields: number;
     sheetFields: number;
+    sceneFields: number;
     presentationFields: number;
   };
   differences: SchemaDriftDifference[];
@@ -61,6 +63,7 @@ export const ACTIVE_SCHEMA_VOCABULARY = {
   parameterFields: ['type', 'default', 'min', 'max', 'step', 'label', 'options'],
   viewFields: ['target', 'scale', 'meta', 'filter'],
   sheetFields: ['size', 'orientation', 'meta', 'views'],
+  sceneFields: ['unit', 'scale', 'orientation', 'origin', 'width', 'height', 'autoSize', 'padding', 'alignment'],
   presentationFields: [
     'visible', 'role', 'intent', 'inherit', 'stroke', 'fill', 'strokeWidth',
     'width', 'opacity', 'label', 'dash', 'fontSize', 'fontFamily',
@@ -136,10 +139,13 @@ export function getSchemaDriftReport(schema: Record<string, any> = RELGEO_SCHEMA
   const parameterSchema = nestedFields(schema, ['properties', 'parameters', 'additionalProperties', 'oneOf', '1']);
   const viewSchema = nestedFields(schema, ['properties', 'views', 'additionalProperties']);
   const sheetSchema = nestedFields(schema, ['properties', 'sheets', 'additionalProperties']);
+  const sceneSchema = nestedFields(schema, ['properties', 'scene']);
   const presentationSchema = nestedFields(schema, ['definitions', 'object', 'properties', 'meta']);
   compareSets(differences, 'parameter-fields', 'schema', ACTIVE_SCHEMA_VOCABULARY.parameterFields, parameterSchema);
   compareSets(differences, 'view-fields', 'schema', ACTIVE_SCHEMA_VOCABULARY.viewFields, viewSchema);
   compareSets(differences, 'sheet-fields', 'schema', ACTIVE_SCHEMA_VOCABULARY.sheetFields, sheetSchema);
+  compareSets(differences, 'scene-fields', 'schema', ACTIVE_SCHEMA_VOCABULARY.sceneFields, sceneSchema);
+  compareSets(differences, 'scene-fields', 'completion-catalog', ACTIVE_SCHEMA_VOCABULARY.sceneFields, SCENE_FIELDS.map((item) => item.label));
   compareSets(differences, 'presentation-fields', 'schema', ACTIVE_SCHEMA_VOCABULARY.presentationFields, presentationSchema);
   compareSets(
     differences,
@@ -158,6 +164,7 @@ export function getSchemaDriftReport(schema: Record<string, any> = RELGEO_SCHEMA
       parameterFields: ACTIVE_SCHEMA_VOCABULARY.parameterFields.length,
       viewFields: ACTIVE_SCHEMA_VOCABULARY.viewFields.length,
       sheetFields: ACTIVE_SCHEMA_VOCABULARY.sheetFields.length,
+      sceneFields: ACTIVE_SCHEMA_VOCABULARY.sceneFields.length,
       presentationFields: ACTIVE_SCHEMA_VOCABULARY.presentationFields.length,
     },
     differences,

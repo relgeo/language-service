@@ -21,6 +21,7 @@ import {
   REPEAT_FIELDS,
   REPEAT_ALONG_FIELDS,
   SPLIT_FIELDS,
+  SCENE_FIELDS,
 } from '../completions';
 import { CompletionItemKind, DiagnosticSeverity } from 'vscode-languageserver-types';
 import { getSchemaDriftReport } from '../schema-drift';
@@ -121,6 +122,17 @@ describe('RELGEO_SCHEMA', () => {
     expect(metaProps.label).toBeDefined();
   });
 
+  it('describes the global scene-scale presentation fields', () => {
+    const scene = (RELGEO_SCHEMA as any).properties.scene;
+    expect(scene.properties.scale.default).toBe('1:1');
+    expect(scene.properties.width.type).toEqual(['string', 'number']);
+    expect(scene.properties.height.type).toEqual(['string', 'number']);
+    expect(scene.properties.alignment.enum).toEqual([
+      'center', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight',
+      'topCenter', 'bottomCenter', 'centerLeft', 'centerRight',
+    ]);
+  });
+
   it('expresses mutual exclusivity for sheet placement topLeft vs center', () => {
     const placeSchema = (RELGEO_SCHEMA as any).properties.sheets.additionalProperties.properties.views.items.properties.place;
     expect(Array.isArray(placeSchema.oneOf)).toBe(true);
@@ -176,6 +188,20 @@ describe('KEYWORDS', () => {
     expect(labels).toContain('metaPresets');
     expect(labels).toContain('styles');
     expect(labels).toContain('meta');
+  });
+});
+
+describe('SCENE_FIELDS', () => {
+  it('includes scale, frame dimensions, and alignment', () => {
+    expect(SCENE_FIELDS.map((field) => field.label)).toEqual([
+      'unit', 'scale', 'orientation', 'origin', 'width', 'height',
+      'autoSize', 'padding', 'alignment',
+    ]);
+  });
+
+  it('completes fields inside the scene block', () => {
+    const items = svc.getCompletions('scene:\n  ', { line: 1, character: 2 });
+    expect(items.map((item) => item.label)).toEqual(SCENE_FIELDS.map((field) => field.label));
   });
 });
 

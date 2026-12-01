@@ -1,6 +1,6 @@
 import { collectDiagnostics, parseRelGeo, resolveGeometry } from '@relgeo/core';
 import { CompletionItem, Diagnostic, DiagnosticSeverity, CompletionItemKind, Hover } from 'vscode-languageserver-types';
-import { KEYWORDS, OBJECT_TYPES, OBJECT_ANCHORS, PLACE_FIELDS, GEOMETRY_FUNCTIONS, MATH_FUNCTIONS, COLLECTION_FUNCTIONS, INTERSECTION_SELECTORS, getCompletionsForType, VIEW_FIELDS, SHEET_FIELDS, SHEET_VIEW_PLACEMENT_FIELDS, ON_NAMESPACES, ON_POINT_FIELDS, ON_PATH_FIELDS, META_FIELDS, REPEAT_ALONG_FIELDS } from './completions';
+import { KEYWORDS, OBJECT_TYPES, OBJECT_ANCHORS, PLACE_FIELDS, GEOMETRY_FUNCTIONS, MATH_FUNCTIONS, COLLECTION_FUNCTIONS, INTERSECTION_SELECTORS, getCompletionsForType, VIEW_FIELDS, SHEET_FIELDS, SHEET_VIEW_PLACEMENT_FIELDS, ON_NAMESPACES, ON_POINT_FIELDS, ON_PATH_FIELDS, META_FIELDS, REPEAT_ALONG_FIELDS, SCENE_FIELDS } from './completions';
 import { type RelGeoSemanticLine, tokenizeRelGeoDocument } from './tokens';
 import {
   createCompletionResult,
@@ -835,6 +835,11 @@ export class RelGeoLanguageService {
         { label: 'objects', kind: CompletionItemKind.Property, documentation: 'Geometric objects inside the component' },
         { label: 'exports', kind: CompletionItemKind.Property, documentation: 'Exported anchors or values' },
       ];
+    }
+
+    // Inside a view definition (e.g. views -> viewId -> [here])
+    if (path.length === 1 && path[0] === 'scene') {
+      return SCENE_FIELDS;
     }
 
     // Inside a view definition (e.g. views -> viewId -> [here])

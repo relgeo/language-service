@@ -12,10 +12,21 @@ export const RELGEO_SCHEMA = {
       "type": "object",
       "properties": {
         "unit": { "enum": ["px", "mm", "cm", "m", "in"] },
+        "scale": {
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "type": "string", "pattern": "^[+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?::[+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))?$" }
+          ],
+          "default": "1:1",
+          "description": "Positive finite presentation factor or A:B ratio"
+        },
         "orientation": { "enum": ["y-down", "y-up"] },
         "origin": { "enum": ["top-left", "bottom-left", "center"] },
+        "width": { "type": ["string", "number"] },
+        "height": { "type": ["string", "number"] },
         "padding": { "type": ["string", "number"] },
-        "autoSize": { "type": "boolean" }
+        "autoSize": { "type": "boolean" },
+        "alignment": { "enum": ["center", "topLeft", "topRight", "bottomLeft", "bottomRight", "topCenter", "bottomCenter", "centerLeft", "centerRight"] }
       }
     },
     "parameters": {

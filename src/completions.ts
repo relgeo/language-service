@@ -17,6 +17,18 @@ export const KEYWORDS: CompletionItem[] = [
   { label: 'views', kind: CompletionItemKind.Property, documentation: 'Drawing views configurations' },
 ];
 
+export const SCENE_FIELDS: CompletionItem[] = [
+  { label: 'unit', kind: CompletionItemKind.Property, documentation: 'Default document length unit' },
+  { label: 'scale', kind: CompletionItemKind.Property, documentation: 'Whole-scene presentation factor or ratio (e.g., 0.25 or 1:4)' },
+  { label: 'orientation', kind: CompletionItemKind.Property, documentation: 'Global Y-axis orientation' },
+  { label: 'origin', kind: CompletionItemKind.Property, documentation: 'Viewport origin anchor' },
+  { label: 'width', kind: CompletionItemKind.Property, documentation: 'Explicit presentation frame width' },
+  { label: 'height', kind: CompletionItemKind.Property, documentation: 'Explicit presentation frame height' },
+  { label: 'autoSize', kind: CompletionItemKind.Property, documentation: 'Whether presentation dimensions are derived from bounds' },
+  { label: 'padding', kind: CompletionItemKind.Property, documentation: 'Fixed presentation padding' },
+  { label: 'alignment', kind: CompletionItemKind.Property, documentation: 'Presentation frame alignment anchor' },
+];
+
 export const OBJECT_TYPES: CompletionItem[] = [
   { label: 'point', kind: CompletionItemKind.Class },
   { label: 'line', kind: CompletionItemKind.Class },
