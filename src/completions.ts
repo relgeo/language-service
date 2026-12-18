@@ -338,7 +338,7 @@ export const BOOLEAN_FIELDS: CompletionItem[] = [
   { label: 'shapes', kind: CompletionItemKind.Property, documentation: 'Array of target shape IDs for multi-op union/intersect/xor' },
   { label: 'base', kind: CompletionItemKind.Property, documentation: 'Base shape ID for subtract operation' },
   { label: 'tools', kind: CompletionItemKind.Property, documentation: 'Array of subtraction cutter shape IDs' },
-  { label: 'result', kind: CompletionItemKind.Property, documentation: 'Operation result options { mode }' },
+  { label: 'result', kind: CompletionItemKind.Property, documentation: 'Operation result options { mode: single|multi, pick: first|last|integer }' },
   { label: 'place', kind: CompletionItemKind.Property, documentation: 'Relative placement constraints' },
 ];
 
