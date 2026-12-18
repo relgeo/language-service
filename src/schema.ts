@@ -393,7 +393,7 @@ export const RELGEO_SCHEMA = {
                   "rows": { "type": ["string", "number"] },
                   "cols": { "type": ["string", "number"] },
                   "pitch": {
-                    "oneOf": [
+                    "anyOf": [
                       { "type": ["string", "number"] },
                       { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 2 }
                     ]
@@ -577,13 +577,19 @@ export const RELGEO_SCHEMA = {
           "then": {
             "properties": {
               "operation": { "enum": ["union", "subtract", "intersect", "xor"] },
-              "shapes": { "type": "array", "items": { "type": "string" } },
+              "shapes": { "type": "array", "minItems": 2, "items": { "type": "string" } },
               "base": { "type": "string" },
-              "tools": { "type": "array", "items": { "type": "string" } },
+              "tools": { "type": "array", "minItems": 1, "items": { "type": "string" } },
               "result": {
                 "type": "object",
                 "properties": {
-                  "mode": { "enum": ["single", "multi"] }
+                  "mode": { "enum": ["single", "multi"] },
+                  "pick": {
+                    "oneOf": [
+                      { "enum": ["first", "last"] },
+                      { "type": ["number", "string"] }
+                    ]
+                  }
                 }
               },
               "place": { "$ref": "#/definitions/place" }, "on": { "type": "object" }
