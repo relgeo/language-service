@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: relgeo-child-ci-${{ github.repository }}-${{ github.ref }}
@@ -18,8 +19,58 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - name: Check out source
+      - name: Check out accepted workspace graph
         uses: actions/checkout@v7
+        with:
+          repository: relgeo/workspace
+          ref: main
+          submodules: recursive
+          fetch-depth: 0
+          path: workspace
+          persist-credentials: false
+
+      - name: Resolve coordinated PR source graph
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'codex/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          root_sha=$(gh api --paginate --method GET repos/relgeo/workspace/pulls \
+            -f state=open -f "head=relgeo:$GITHUB_HEAD_REF" \
+            --jq '.[] | select(.head.repo.full_name == "relgeo/workspace") | .head.sha')
+          if [ -z "$root_sha" ]; then
+            echo "No matching workspace PR; using the accepted workspace graph."
+            exit 0
+          fi
+          [[ "$root_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Ambiguous workspace PR" >&2; exit 1; }
+          git -C workspace fetch --no-tags origin "$root_sha"
+          git -C workspace checkout --detach "$root_sha"
+          git -C workspace submodule update --init --recursive
+          if [ ! -f workspace/scripts/prepare-coordinated-pr-graph.mjs ]; then
+            echo "Workspace PR has no coordinated graph support; using the accepted graph."
+            git -C workspace checkout --detach origin/main
+            git -C workspace submodule update --init --recursive
+            exit 0
+          fi
+          (cd workspace && node scripts/prepare-coordinated-pr-graph.mjs --apply-temporary)
+          child=${GITHUB_REPOSITORY#*/}
+          actual=$(git -C "workspace/$child" rev-parse HEAD)
+          [ "$actual" = "$CANDIDATE_SHA" ] || { echo "PR head changed; rerun against the latest revision." >&2; exit 1; }
+      - name: Check out the exact child candidate
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+
+      - name: Overlay candidate source into the workspace graph
+        run: rsync --archive --delete --exclude=.git candidate/ workspace/language-service/
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -32,25 +83,30 @@ jobs:
           node-version: 24.21.0
 
       - name: Install dependencies
+        working-directory: workspace
         run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --no-frozen-lockfile
-          fi
+          echo "Workspace baseline: $(git rev-parse HEAD)"
+          echo "Child candidate: ${{ github.event.pull_request.head.sha || github.sha }}"
+          pnpm install --frozen-lockfile
+
+      - name: Build workspace geometry dependency
+        working-directory: workspace
+        run: pnpm --filter @relgeo/geometry run build
+
+      - name: Build workspace core dependency
+        working-directory: workspace
+        run: pnpm --filter @relgeo/core run build
 
       - name: Lint
+        working-directory: workspace
         run: |
-          if node -e "process.exit(require('./package.json').scripts?.lint ? 0 : 1)"; then
-            pnpm run lint
-          else
-            echo "No lint script; skipping."
-          fi
+          pnpm --filter @relgeo/language-service run lint
 
       - name: Build
+        working-directory: workspace
         run: |
-          if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
-            pnpm run build
-          else
-            echo "No build script; skipping."
-          fi
+          pnpm --filter @relgeo/language-service run build
+
+      - name: Test
+        working-directory: workspace
+        run: pnpm --filter @relgeo/language-service run test
