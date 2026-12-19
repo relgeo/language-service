@@ -50,6 +50,8 @@ export const OBJECT_TYPES: CompletionItem[] = [
   { label: 'dimension', kind: CompletionItemKind.Class },
   { label: 'annotation', kind: CompletionItemKind.Class },
   { label: 'boolean', kind: CompletionItemKind.Class },
+  { label: 'offset', kind: CompletionItemKind.Class },
+  { label: 'sweep', kind: CompletionItemKind.Class },
   { label: 'split', kind: CompletionItemKind.Class },
   { label: 'translate', kind: CompletionItemKind.Class },
   { label: 'rotate', kind: CompletionItemKind.Class },
@@ -193,6 +195,20 @@ export const PATH_FIELDS: CompletionItem[] = [
   { label: 'corner', kind: CompletionItemKind.Property, documentation: 'Global fillet/chamfer setting' },
   { label: 'holes', kind: CompletionItemKind.Property, documentation: 'Subtracted nested paths (loops) for closed paths' },
   { label: 'place', kind: CompletionItemKind.Property, documentation: 'Relative placement constraints' },
+];
+
+export const PLANAR_FIELDS: CompletionItem[] = [
+  ...COMMON_FIELDS,
+  ON_FIELD,
+  { label: 'of', kind: CompletionItemKind.Property, documentation: 'Reference to the source contour' },
+  { label: 'segments', kind: CompletionItemKind.Property, documentation: 'Inline path segments; exclusive with of' },
+  { label: 'closed', kind: CompletionItemKind.Property, documentation: 'Closure of inline segments' },
+  { label: 'side', kind: CompletionItemKind.Property },
+  { label: 'join', kind: CompletionItemKind.Property, documentation: 'miter, round or bevel' },
+  { label: 'miterLimit', kind: CompletionItemKind.Property, documentation: 'Miter ratio, at least 1' },
+  { label: 'result', kind: CompletionItemKind.Property, documentation: 'Collection mode and optional selection' },
+  { label: 'place', kind: CompletionItemKind.Property },
+  { label: 'transform', kind: CompletionItemKind.Property },
 ];
 
 export const POLYGON_FIELDS: CompletionItem[] = [
@@ -389,6 +405,8 @@ export function getCompletionsForType(type?: string): CompletionItem[] {
     case 'dimension': return DIMENSION_FIELDS;
     case 'annotation': return ANNOTATION_FIELDS;
     case 'boolean': return BOOLEAN_FIELDS;
+    case 'offset': return [...PLANAR_FIELDS, { label: 'distance', kind: CompletionItemKind.Property }];
+    case 'sweep': return [...PLANAR_FIELDS, { label: 'width', kind: CompletionItemKind.Property }];
     default: return COMMON_FIELDS;
   }
 }

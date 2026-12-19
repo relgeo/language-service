@@ -173,7 +173,7 @@ export const RELGEO_SCHEMA = {
     "object": {
       "type": "object",
       "properties": {
-        "type": { "enum": ["point", "line", "rect", "circle", "ellipse", "group", "text", "path", "polygon", "clone", "arc", "cubic", "quadratic", "repeat", "divide", "collection", "component", "dimension", "annotation", "boolean", "split", "translate", "rotate", "scale", "mirror", "reverse"] },
+        "type": { "enum": ["point", "line", "rect", "circle", "ellipse", "group", "text", "path", "polygon", "clone", "arc", "cubic", "quadratic", "repeat", "divide", "collection", "component", "dimension", "annotation", "boolean", "offset", "sweep", "split", "translate", "rotate", "scale", "mirror", "reverse"] },
         "meta": { 
           "type": "object",
           "properties": {
@@ -571,6 +571,44 @@ export const RELGEO_SCHEMA = {
             },
             "required": ["text"]
           }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["offset", "sweep"] } } },
+          "then": {
+            "properties": {
+              "of": { "type": "string" },
+              "segments": { "type": "array", "minItems": 1, "items": {
+                "type": "object",
+                "oneOf": [
+                  { "required": ["line"] }, { "required": ["arc"] },
+                  { "required": ["quadratic"] }, { "required": ["cubic"] }
+                ]
+              } },
+              "closed": { "type": "boolean" },
+              "side": { "enum": ["left", "right", "inside", "outside", "center"] },
+              "join": { "enum": ["miter", "round", "bevel"] },
+              "miterLimit": { "type": ["number", "string"] },
+              "result": { "type": "object", "properties": {
+                "mode": { "enum": ["single", "multi"] },
+                "pick": { "type": ["string", "number"] }
+              } },
+              "place": { "$ref": "#/definitions/place" },
+              "on": { "type": "object" },
+              "transform": { "type": ["array", "object"] }
+            },
+            "oneOf": [
+              { "required": ["of"], "not": { "required": ["segments"] } },
+              { "required": ["segments"], "not": { "required": ["of"] } }
+            ]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "offset" } } },
+          "then": { "required": ["distance"], "properties": { "distance": { "type": ["number", "string"] }, "side": { "enum": ["left", "right", "inside", "outside"] } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "sweep" } } },
+          "then": { "required": ["width"], "properties": { "width": { "type": ["number", "string"] }, "side": { "enum": ["left", "right", "center"] } } }
         },
         {
           "if": { "properties": { "type": { "const": "boolean" } } },

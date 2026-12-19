@@ -48,7 +48,7 @@ export const ACTIVE_SCHEMA_VOCABULARY = {
   objectTypes: [
     'point', 'line', 'rect', 'circle', 'ellipse', 'group', 'text', 'path',
     'polygon', 'clone', 'arc', 'cubic', 'quadratic', 'repeat', 'divide',
-    'collection', 'component', 'dimension', 'annotation', 'boolean', 'split',
+    'collection', 'component', 'dimension', 'annotation', 'boolean', 'offset', 'sweep', 'split',
     'translate', 'rotate', 'scale', 'mirror', 'reverse',
   ],
   objectFields: [
@@ -95,7 +95,8 @@ function objectFieldsFromSchema(schema: Record<string, any>, type: string): stri
   const objectDefinition = schema.definitions?.object;
   const fields = new Set<string>(Object.keys(objectDefinition?.properties ?? {}));
   for (const branch of objectDefinition?.allOf ?? []) {
-    if (branch?.if?.properties?.type?.const !== type) continue;
+    const selector = branch?.if?.properties?.type;
+    if (selector?.const !== type && !selector?.enum?.includes(type)) continue;
     for (const field of Object.keys(branch.then?.properties ?? {})) fields.add(field);
   }
   return [...fields];
