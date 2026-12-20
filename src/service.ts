@@ -809,6 +809,21 @@ export class RelGeoLanguageService {
     if (currentKey && currentKey !== 'type' && currentKey.startsWith('typ')) {
       return OBJECT_TYPES;
     }
+    if (path[1] === 'effects' && path[3] === 'components') {
+      if (currentKey === 'operation') {
+        return ['union', 'subtract'].map(label => ({ label, kind: CompletionItemKind.EnumMember }));
+      }
+      if (currentKey === 'target' || currentKey === 'tools') {
+        const doc = this.tryParseDoc(code, position.line);
+        const component = doc?.components?.[path[2]];
+        const names = currentKey === 'target'
+          ? Object.entries(component?.parameters ?? {}).filter(([, parameter]) =>
+              typeof parameter === 'object' && parameter !== null &&
+              ['objectRef', 'array', 'collection'].includes(String((parameter as any).type))).map(([name]) => name)
+          : Object.keys(component?.objects ?? {});
+        return names.map(label => ({ label, kind: CompletionItemKind.Variable }));
+      }
+    }
 
     // Inside 'place' block
     if (path.includes('place')) {
@@ -828,11 +843,20 @@ export class RelGeoLanguageService {
       return REPEAT_ALONG_FIELDS;
     }
 
+    if (path[1] === 'effects' && path.includes('components')) {
+      return [
+        { label: 'operation', kind: CompletionItemKind.Property, documentation: 'Boolean operation: union or subtract' },
+        { label: 'target', kind: CompletionItemKind.Property, documentation: 'Name of the component reference parameter' },
+        { label: 'tools', kind: CompletionItemKind.Property, documentation: 'Internal component object references' },
+      ];
+    }
+
     // Inside a component definition (e.g. components -> componentId -> [here])
     if (path.indexOf('components') === 1) {
       return [
         { label: 'parameters', kind: CompletionItemKind.Property, documentation: 'Dynamic parameters for the component' },
         { label: 'objects', kind: CompletionItemKind.Property, documentation: 'Geometric objects inside the component' },
+        { label: 'effects', kind: CompletionItemKind.Property, documentation: 'Boolean effects on bound target objects' },
         { label: 'exports', kind: CompletionItemKind.Property, documentation: 'Exported anchors or values' },
       ];
     }
