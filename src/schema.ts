@@ -37,7 +37,7 @@ export const RELGEO_SCHEMA = {
           {
             "type": "object",
             "properties": {
-              "type": { "enum": ["length", "number", "angle", "percent", "boolean", "enum", "string", "point", "vector", "array", "object", "frame2d", "bbox2d", "collection", "path-ref"] },
+              "type": { "enum": ["length", "number", "angle", "percent", "boolean", "enum", "string", "point", "vector", "array", "object", "frame2d", "bbox2d", "collection", "pathRef", "path-ref", "objectRef"] },
               "default": {},
               "min": {},
               "max": {},
@@ -89,8 +89,30 @@ export const RELGEO_SCHEMA = {
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "parameters": { "$ref": "#/properties/parameters" },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                { "$ref": "#/properties/parameters/additionalProperties" },
+                { "type": "object", "properties": { "type": { "enum": ["objectRef", "array", "collection"] } }, "required": ["type"] }
+              ]
+            }
+          },
           "objects": { "$ref": "#/properties/objects" },
+          "derived": { "$ref": "#/properties/derived" },
+          "effects": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "operation": { "enum": ["union", "subtract"] },
+                "target": { "type": "string" },
+                "tools": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              },
+              "required": ["operation", "target", "tools"],
+              "additionalProperties": false
+            }
+          },
           "exports": {
             "type": "object",
             "additionalProperties": { "type": "string" }

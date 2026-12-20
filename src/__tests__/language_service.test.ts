@@ -810,6 +810,35 @@ objects:
     expect(labels).toContain('parameters');
     expect(labels).toContain('objects');
     expect(labels).toContain('exports');
+    expect(labels).toContain('effects');
+  });
+
+  it('suggests fields for component target effects', () => {
+    const code = `components:
+  clamp:
+    effects:
+      cut:
+        `;
+    const labels = svc.getCompletions(code, { line: 4, character: 8 }).map(item => item.label);
+    expect(labels).toEqual(expect.arrayContaining(['operation', 'target', 'tools']));
+  });
+
+  it('suggests reference parameters and internal tools for effects', () => {
+    const code = `components:
+  clamp:
+    parameters:
+      host: { type: objectRef }
+      diameter: { type: length, default: 8mm }
+    objects:
+      hole: { type: circle, radius: 4mm }
+    effects:
+      cut:
+        target:
+        tools:
+        operation:`;
+    expect(svc.getCompletions(code, { line: 9, character: 15 }).map(item => item.label)).toEqual(['host']);
+    expect(svc.getCompletions(code, { line: 10, character: 14 }).map(item => item.label)).toEqual(['hole']);
+    expect(svc.getCompletions(code, { line: 11, character: 18 }).map(item => item.label)).toEqual(['union', 'subtract']);
   });
 
   it('supports nesting getObjectTypeById and autocomplete inside components block', () => {
