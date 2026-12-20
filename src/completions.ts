@@ -416,7 +416,7 @@ export function getCompletionsForType(type?: string): CompletionItem[] {
  * Covers active geometry/query functions recognized by the language surface in v0.5.
  */
 export const GEOMETRY_FUNCTIONS: CompletionItem[] = [
-  { label: 'intersection', kind: CompletionItemKind.Function, documentation: 'intersection(obj1, obj2) — geometric intersection point. Add selector as 3rd arg: "first", "last", index, or nearest/farthest.' },
+  { label: 'intersection', kind: CompletionItemKind.Function, documentation: 'intersection(obj1, obj2[, selector]) — geometric intersection. Select first, last, an index, nearest(point), or farthest(point).' },
   { label: 'distance', kind: CompletionItemKind.Function, documentation: 'distance(obj1, obj2) — euclidean distance between two points' },
   { label: 'length', kind: CompletionItemKind.Function, documentation: 'length(obj) — total arc length of a line, arc, path, or curve' },
   { label: 'perimeter', kind: CompletionItemKind.Function, documentation: 'perimeter(obj) — perimeter of a closed shape; authoritative closed-shape circumference query' },
@@ -426,8 +426,8 @@ export const GEOMETRY_FUNCTIONS: CompletionItem[] = [
   { label: 'height', kind: CompletionItemKind.Function, documentation: 'height(obj) — height of the target world-space bounding box' },
   { label: 'minX', kind: CompletionItemKind.Function, documentation: 'minX(obj) — left edge of the target world-space bounding box' },
   { label: 'maxX', kind: CompletionItemKind.Function, documentation: 'maxX(obj) — right edge of the target world-space bounding box' },
-  { label: 'minY', kind: CompletionItemKind.Function, documentation: 'minY(obj) — top edge of the target world-space bounding box' },
-  { label: 'maxY', kind: CompletionItemKind.Function, documentation: 'maxY(obj) — bottom edge of the target world-space bounding box' },
+  { label: 'minY', kind: CompletionItemKind.Function, documentation: 'minY(obj) — minimum world-space Y of the target bounding box' },
+  { label: 'maxY', kind: CompletionItemKind.Function, documentation: 'maxY(obj) — maximum world-space Y of the target bounding box' },
   { label: 'midpoint', kind: CompletionItemKind.Function, documentation: 'midpoint(pointA, pointB) — midpoint between two points' },
   { label: 'polar', kind: CompletionItemKind.Function, documentation: 'polar(center, radius, angle) — point at a radius and angle from a center point' },
   { label: 'angleBetween', kind: CompletionItemKind.Function, documentation: 'angleBetween(pointA, pointB) — direction angle from pointA to pointB' },
@@ -436,7 +436,7 @@ export const GEOMETRY_FUNCTIONS: CompletionItem[] = [
   { label: 'normalAt', kind: CompletionItemKind.Function, documentation: 'normalAt(obj, t) — unit normal vector (perpendicular to tangent) at parameter t' },
   { label: 'frameAt', kind: CompletionItemKind.Function, documentation: 'frameAt(obj, t) — local frame { point, tangent, normal, angle } at parameter t' },
   { label: 'tAtLength', kind: CompletionItemKind.Function, documentation: 'tAtLength(obj, distance) — parameter t located at a traversal distance along a path-like object' },
-  { label: 'closestPoint', kind: CompletionItemKind.Function, documentation: 'closestPoint(refObj, targetObj) — nearest point on targetObj to refObj' },
+  { label: 'closestPoint', kind: CompletionItemKind.Function, documentation: 'closestPoint(point, path) — nearest point on the path to the given point' },
   { label: 'project', kind: CompletionItemKind.Function, documentation: 'project(point, line) — orthogonal projection of a point onto a line' },
   { label: 'reflect', kind: CompletionItemKind.Function, documentation: 'reflect(point, target) — reflection of a point across a point or a line' },
   { label: 'toWorld', kind: CompletionItemKind.Function, documentation: 'toWorld(point, object) — convert point from local to world coordinates' },
@@ -444,18 +444,24 @@ export const GEOMETRY_FUNCTIONS: CompletionItem[] = [
 ];
 
 export const MATH_FUNCTIONS: CompletionItem[] = [
-  { label: 'min', kind: CompletionItemKind.Function, documentation: 'min(a, b, ...) — Returns the smallest of zero or more numbers' },
-  { label: 'max', kind: CompletionItemKind.Function, documentation: 'max(a, b, ...) — Returns the largest of zero or more numbers' },
+  { label: 'min', kind: CompletionItemKind.Function, documentation: 'min(a, b, ...) — Returns the smallest of one or more compatible numeric values' },
+  { label: 'max', kind: CompletionItemKind.Function, documentation: 'max(a, b, ...) — Returns the largest of one or more compatible numeric values' },
   { label: 'abs', kind: CompletionItemKind.Function, documentation: 'abs(x) — Returns the absolute value of a number' },
   { label: 'clamp', kind: CompletionItemKind.Function, documentation: 'clamp(val, min, max) — Clamps a number between a minimum and maximum value' },
-  { label: 'sin', kind: CompletionItemKind.Function, documentation: 'sin(x) — Returns the sine of a number (in radians)' },
-  { label: 'cos', kind: CompletionItemKind.Function, documentation: 'cos(x) — Returns the cosine of a number (in radians)' },
-  { label: 'tan', kind: CompletionItemKind.Function, documentation: 'tan(x) — Returns the tangent of a number (in radians)' },
+  { label: 'sin', kind: CompletionItemKind.Function, documentation: 'sin(angle) — Returns the sine of an angle or a number in radians' },
+  { label: 'cos', kind: CompletionItemKind.Function, documentation: 'cos(angle) — Returns the cosine of an angle or a number in radians' },
+  { label: 'tan', kind: CompletionItemKind.Function, documentation: 'tan(angle) — Returns the tangent of an angle or a number in radians' },
   { label: 'sqrt', kind: CompletionItemKind.Function, documentation: 'sqrt(x) — Returns the square root of a number' },
   { label: 'pow', kind: CompletionItemKind.Function, documentation: 'pow(base, exp) — Returns the base to the exponent power' },
   { label: 'round', kind: CompletionItemKind.Function, documentation: 'round(x) — Returns the value of a number rounded to the nearest integer' },
   { label: 'floor', kind: CompletionItemKind.Function, documentation: 'floor(x) — Returns the largest integer less than or equal to a number' },
   { label: 'ceil', kind: CompletionItemKind.Function, documentation: 'ceil(x) — Returns the smallest integer greater than or equal to a number' },
+];
+
+export const STRING_FUNCTIONS: CompletionItem[] = [
+  { label: 'concat', kind: CompletionItemKind.Function, documentation: 'concat(values...) — Join scalar values as text' },
+  { label: 'format', kind: CompletionItemKind.Function, documentation: 'format(template, values...) — Replace {} or {0} placeholders' },
+  { label: 'charAt', kind: CompletionItemKind.Function, documentation: 'charAt(text, index) — Unicode code point at a zero-based index' },
 ];
 
 export const COLLECTION_FUNCTIONS: CompletionItem[] = [
