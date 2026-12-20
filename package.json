@@ -1,6 +1,6 @@
 {
   "name": "@relgeo/language-service",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Language intelligence (completions, diagnostics, schema) for the RelGeo DSL",
   "homepage": "https://relgeo.github.io/",
   "repository": {
@@ -47,11 +47,11 @@
     "vscode-languageserver-types": "^3.17.5"
   },
   "peerDependencies": {
-    "@relgeo/core": "^0.5.6"
+    "@relgeo/core": "^0.5.7"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
-    "@relgeo/core": "^0.5.6",
+    "@relgeo/core": "^0.5.7",
     "tsup": "^8.5.1",
     "typescript": "~6.0.3",
     "vitest": "^4.1.5"
