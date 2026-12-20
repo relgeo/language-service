@@ -1,6 +1,6 @@
 import { collectDiagnostics, parseRelGeo, resolveGeometry } from '@relgeo/core';
 import { CompletionItem, Diagnostic, DiagnosticSeverity, CompletionItemKind, Hover } from 'vscode-languageserver-types';
-import { KEYWORDS, OBJECT_TYPES, OBJECT_ANCHORS, PLACE_FIELDS, GEOMETRY_FUNCTIONS, MATH_FUNCTIONS, COLLECTION_FUNCTIONS, INTERSECTION_SELECTORS, getCompletionsForType, VIEW_FIELDS, SHEET_FIELDS, SHEET_VIEW_PLACEMENT_FIELDS, ON_NAMESPACES, ON_POINT_FIELDS, ON_PATH_FIELDS, META_FIELDS, REPEAT_ALONG_FIELDS, SCENE_FIELDS } from './completions';
+import { KEYWORDS, OBJECT_TYPES, OBJECT_ANCHORS, PLACE_FIELDS, GEOMETRY_FUNCTIONS, MATH_FUNCTIONS, COLLECTION_FUNCTIONS, STRING_FUNCTIONS, INTERSECTION_SELECTORS, getCompletionsForType, VIEW_FIELDS, SHEET_FIELDS, SHEET_VIEW_PLACEMENT_FIELDS, ON_NAMESPACES, ON_POINT_FIELDS, ON_PATH_FIELDS, META_FIELDS, REPEAT_ALONG_FIELDS, SCENE_FIELDS } from './completions';
 import { type RelGeoSemanticLine, tokenizeRelGeoDocument } from './tokens';
 import {
   createCompletionResult,
@@ -583,6 +583,17 @@ export class RelGeoLanguageService {
       start: { line: position.line, character: wordStart },
       end: { line: position.line, character: wordStart + fullWord.length },
     };
+
+    // Function names can also be object IDs. Only show function help at a call.
+    if (currentLine.slice(wordStart + fullWord.length).trimStart().startsWith('(')) {
+      const functionItem = [...GEOMETRY_FUNCTIONS, ...MATH_FUNCTIONS, ...STRING_FUNCTIONS, ...COLLECTION_FUNCTIONS]
+        .find((item) => item.label === fullWord);
+      if (functionItem?.documentation) {
+        const documentation = typeof functionItem.documentation === 'string'
+          ? functionItem.documentation : functionItem.documentation.value;
+        return { contents: { kind: 'markdown', value: documentation }, range: hoverRange };
+      }
+    }
     
     // Try to resolve the whole document to get values
     let resolved: any;
@@ -1042,7 +1053,7 @@ export class RelGeoLanguageService {
             return INTERSECTION_SELECTORS;
           }
           return this.mergeCompletionItems(
-            [...GEOMETRY_FUNCTIONS, ...MATH_FUNCTIONS, ...COLLECTION_FUNCTIONS],
+            [...GEOMETRY_FUNCTIONS, ...MATH_FUNCTIONS, ...COLLECTION_FUNCTIONS, ...STRING_FUNCTIONS],
             this.getObjectReferenceCompletions(code),
           );
         }
@@ -1076,7 +1087,7 @@ export class RelGeoLanguageService {
         return INTERSECTION_SELECTORS;
       }
       return this.mergeCompletionItems(
-        [...GEOMETRY_FUNCTIONS, ...MATH_FUNCTIONS, ...COLLECTION_FUNCTIONS],
+        [...GEOMETRY_FUNCTIONS, ...MATH_FUNCTIONS, ...COLLECTION_FUNCTIONS, ...STRING_FUNCTIONS],
         this.getObjectReferenceCompletions(code),
       );
     }

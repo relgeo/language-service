@@ -4,6 +4,7 @@ import {
   GEOMETRY_FUNCTIONS,
   KEYWORDS,
   MATH_FUNCTIONS,
+  STRING_FUNCTIONS,
   OBJECT_TYPES,
 } from './completions';
 
@@ -85,6 +86,7 @@ const CONTAINER_KEYWORDS = new Set([
 const OBJECT_TYPE_KEYWORDS = new Set(OBJECT_TYPES.map((item) => item.label));
 const ANCHOR_KEYWORDS = new Set(ANCHORS.map((item) => item.label));
 const QUERY_FUNCTION_KEYWORDS = new Set(GEOMETRY_FUNCTIONS.map((item) => item.label));
+const STRING_FUNCTION_KEYWORDS = new Set(STRING_FUNCTIONS.map((item) => item.label));
 const MATH_FUNCTION_KEYWORDS = new Set(MATH_FUNCTIONS.map((item) => item.label));
 const COLLECTION_FUNCTION_KEYWORDS = new Set(COLLECTION_FUNCTIONS.map((item) => item.label));
 const BOOLEAN_KEYWORDS = new Set(['true', 'false']);
@@ -501,6 +503,9 @@ function tokenizeValue(
         if (nextNonSpace?.[1] === '(') {
           kind = 'math-function';
         }
+      } else if (STRING_FUNCTION_KEYWORDS.has(word)) {
+        const nextNonSpace = value.slice(index + word.length).match(/^\s*(.)/);
+        if (nextNonSpace?.[1] === '(') kind = 'function';
       } else if (COLLECTION_FUNCTION_KEYWORDS.has(word)) {
         const nextNonSpace = value.slice(index + word.length).match(/^\s*(.)/);
         if (nextNonSpace?.[1] === '(') {

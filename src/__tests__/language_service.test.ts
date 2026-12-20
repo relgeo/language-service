@@ -507,6 +507,9 @@ describe('RelGeoLanguageService.getCompletions()', () => {
     expect(labels).toContain('pointAt');
     expect(labels).toContain('tangentAt');
     expect(labels).toContain('normalAt');
+    expect(labels).toContain('concat');
+    expect(labels).toContain('format');
+    expect(labels).toContain('charAt');
   });
 
   it('intersection selector context → returns selector completions', () => {
@@ -1122,6 +1125,12 @@ describe('selected editor-service contracts', () => {
 
     const rootHover = svc.getHover('objects:', { line: 0, character: 3 });
     expect(JSON.stringify(rootHover?.contents)).toContain('Geometric objects definition');
+  });
+
+  it('shows function signatures on hover inside expressions', () => {
+    const code = 'derived:\n  label: format("{}", 3)';
+    const hover = svc.getHover(code, { line: 1, character: 13 });
+    expect(JSON.stringify(hover?.contents)).toContain('format(template, values...)');
   });
 
   it('explains active enum values from the documentation catalog', () => {
